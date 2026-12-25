@@ -49,6 +49,7 @@
 #include <libaegisub/util.h>
 
 #include <algorithm>
+#include <unordered_map>
 
 #include <wx/dcbuffer.h>
 #include <wx/menu.h>
@@ -598,7 +599,7 @@ void BaseGrid::OnContextMenu(wxContextMenuEvent &evt) {
 			if (columns[i]->CanHide())
 				menu.Append(MENU_SHOW_COL + i, columns[i]->Description(), "", wxITEM_CHECK)->Check(columns[i]->Visible());
 		}
-		PopupMenu(&menu);
+		::menu::ShowPopup(&menu, this);
 	}
 }
 
@@ -609,6 +610,38 @@ void BaseGrid::ScrollTo(int y) {
 		scrollBar->SetThumbPosition(yPos);
 		Refresh(false);
 	}
+}
+
+void BaseGrid::CommitInPlace(std::function<void()> const& commit, bool keep_view) {
+	auto old_lines = vis_index_line_map;
+	int old_pos = yPos;
+
+	commit();
+
+	auto active_line = context->selectionController->GetActiveLine();
+	if (active_line && GetDialogue(active_line->Row) != active_line)
+		active_line = nullptr; // It was removed
+
+	if (!keep_view) {
+		OnActiveLineChanged(active_line);
+		return;
+	}
+
+	std::unordered_map<AssDialogue *, int> new_rows;
+	for (int i = 0; i < GetVisRows(); ++i)
+		new_rows.emplace(vis_index_line_map[i], i);
+
+	for (int i = old_pos; i < std::ssize(old_lines); ++i) {
+		auto it = new_rows.find(old_lines[i]);
+		if (it != new_rows.end()) {
+			ScrollTo(it->second - (i - old_pos));
+			break;
+		}
+	}
+
+	active_row = active_line ? active_line->Row : -1;
+	if (active_line)
+		extendRow = active_row;
 }
 
 void BaseGrid::AdjustScrollbar() {

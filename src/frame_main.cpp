@@ -251,7 +251,8 @@ void FrameMain::SetDisplayMode(int video, int audio) {
 
 void FrameMain::UpdateTitle() {
 	wxString newTitle;
-	if (context->subsController->IsModified()) newTitle << "* ";
+	bool modified = context->subsController->ShowModified();
+	if (modified) newTitle << "* ";
 	newTitle << context->subsController->Filename().filename().wstring();
 
 #ifndef __WXMAC__
@@ -260,7 +261,7 @@ void FrameMain::UpdateTitle() {
 
 #if defined(__WXMAC__)
 	// On Mac, set the mark in the close button
-	OSXSetModified(context->subsController->IsModified());
+	OSXSetModified(modified);
 #endif
 
 	if (GetTitle() != newTitle) SetTitle(newTitle);
@@ -303,6 +304,13 @@ void FrameMain::StatusTimeout(wxString text,int ms) {
 	StatusClear.Start(ms,true);
 }
 
+void FrameMain::SetLastingStatus(wxString const& text) {
+	lasting_status = text;
+	// A text which was shown before is less important than something new
+	if (!text.empty()) StatusClear.Stop();
+	if (!StatusClear.IsRunning()) SetStatusText(text, 1);
+}
+
 BEGIN_EVENT_TABLE(FrameMain, wxFrame)
 	EVT_TIMER(ID_APP_TIMER_STATUSCLEAR, FrameMain::OnStatusClear)
 	EVT_CLOSE(FrameMain::OnCloseWindow)
@@ -321,6 +329,7 @@ void FrameMain::OnCloseWindow(wxCloseEvent &event) {
 		event.Veto();
 		return;
 	}
+	context->subsController->StopSync();
 
 	context->dialog.reset();
 
@@ -331,7 +340,7 @@ void FrameMain::OnCloseWindow(wxCloseEvent &event) {
 }
 
 void FrameMain::OnStatusClear(wxTimerEvent &) {
-	SetStatusText("",1);
+	SetStatusText(lasting_status, 1);
 }
 
 void FrameMain::OnAudioOpen(agi::AudioProvider *provider) {

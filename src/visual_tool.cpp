@@ -79,7 +79,7 @@ void VisualToolBase::OnCommit(int type) {
 		OnCoordinateSystemsChanged();
 	}
 
-	if (type & AssFile::COMMIT_DIAG_FULL || type & AssFile::COMMIT_DIAG_ADDREM) {
+	if (type & (AssFile::COMMIT_DIAG_FULL | AssFile::COMMIT_DIAG_ADDREM | AssFile::COMMIT_STYLES)) {
 		active_line = GetActiveDialogueLine();
 		OnFileChanged();
 	}

@@ -53,7 +53,7 @@ class Project : private agi::signal::ConnectionScope {
 	void ShowError(wxString const& message);
 	void ShowError(std::string const& message);
 
-	bool DoLoadSubtitles(agi::fs::path const& path, std::string encoding, ProjectProperties &properties);
+	bool DoLoadSubtitles(agi::fs::path const& path, std::string encoding, ProjectProperties &properties, bool copy);
 	void DoLoadAudio(agi::fs::path const& path, bool quiet);
 	bool DoLoadVideo(agi::fs::path const& path);
 	void DoLoadTimecodes(agi::fs::path const& path);
@@ -70,7 +70,8 @@ public:
 	Project(agi::Context *context);
 	~Project();
 
-	void LoadSubtitles(agi::fs::path path, std::string encoding="", bool load_linked=true);
+	/// @param copy Open the file as an untitled one, so that saving doesn't overwrite it
+	void LoadSubtitles(agi::fs::path path, std::string encoding="", bool load_linked=true, bool copy=false);
 	void SetSubtitlesFilename(agi::fs::path path);
 	void CloseSubtitles();
 	bool CanLoadSubtitlesFromVideo() const { return video_has_subtitles; }

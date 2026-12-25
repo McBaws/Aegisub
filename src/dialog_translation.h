@@ -20,6 +20,7 @@
 #include <libaegisub/signal.h>
 
 #include <memory>
+#include <string>
 #include <vector>
 #include <wx/dialog.h>
 
@@ -41,6 +42,8 @@ class DialogTranslation final : public wxDialog {
 
 	/// The active line
 	AssDialogue *active_line;
+	/// Text of the active line which is currently shown
+	std::string shown_text;
 	/// The parsed dialogue blocks for the active line
 	std::vector<std::unique_ptr<AssDialogueBlock>> blocks;
 	/// Which dialogue block in the active line is currently being translated
@@ -64,7 +67,12 @@ class DialogTranslation final : public wxDialog {
 	void OnKeyDown(wxKeyEvent &evt);
 	void OnExternalCommit(int commit_type);
 
+	void ShowOriginal();
 	void UpdateDisplay();
+
+	/// Show the active line after another version of the script was applied,
+	/// without losing what was typed
+	void RefreshLine();
 
 	void OnActiveLineChanged(AssDialogue *new_line);
 

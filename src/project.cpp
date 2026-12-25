@@ -102,7 +102,7 @@ void Project::SetPath(agi::fs::path& var, const char *token, const char *mru, ag
 	UpdateRelativePaths();
 }
 
-bool Project::DoLoadSubtitles(agi::fs::path const& path, std::string encoding, ProjectProperties &properties) {
+bool Project::DoLoadSubtitles(agi::fs::path const& path, std::string encoding, ProjectProperties &properties, bool copy) {
 	try {
 		if (encoding.empty())
 			encoding = CharSetDetect::GetEncoding(path);
@@ -126,7 +126,7 @@ bool Project::DoLoadSubtitles(agi::fs::path const& path, std::string encoding, P
 	}
 
 	try {
-		properties = context->subsController->Load(path, encoding.c_str());
+		properties = context->subsController->Load(path, encoding.c_str(), copy);
 	}
 	catch (agi::UserCancelException const&) { return false; }
 	catch (agi::fs::FileNotFound const&) {
@@ -160,15 +160,19 @@ bool Project::DoLoadSubtitles(agi::fs::path const& path, std::string encoding, P
 	return true;
 }
 
-void Project::LoadSubtitles(agi::fs::path path, std::string encoding, bool load_linked) {
+void Project::LoadSubtitles(agi::fs::path path, std::string encoding, bool load_linked, bool copy) {
 	ProjectProperties properties;
-	if (!DoLoadSubtitles(path, encoding, properties))
+	if (!DoLoadSubtitles(path, encoding, properties, copy))
 		return;
 
 	if (load_linked)
 		LoadUnloadFiles(properties);
 	else
 		UpdateRelativePaths();
+
+	if (copy)
+		SetSubtitlesFilename("");
+	context->subsController->SetOpenedMedia();
 }
 
 void Project::SetSubtitlesFilename(agi::fs::path path) {
@@ -544,8 +548,10 @@ void Project::LoadList(std::vector<agi::fs::path> const& files) {
 
 	ProjectProperties properties;
 	if (!subs.empty()) {
-		if (!DoLoadSubtitles(subs, "", properties))
+		if (context->subsController->TryToClose() == wxCANCEL || !DoLoadSubtitles(subs, "", properties, false))
 			subs.clear();
+		else
+			context->subsController->SetOpenedMedia();
 	}
 
 	bool loaded_video = false;

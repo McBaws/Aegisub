@@ -31,6 +31,7 @@
 
 #include <libaegisub/signal.h>
 
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -146,6 +147,10 @@ public:
 
 	void SetByFrame(bool state);
 	void ScrollTo(int y);
+
+	/// Commit a change which may move the active line to a different row
+	/// @param keep_view Scroll so that the lines which were in view stay where they are
+	void CommitInPlace(std::function<void()> const& commit, bool keep_view);
 
 	DECLARE_EVENT_TABLE()
 };

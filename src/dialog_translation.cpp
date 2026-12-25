@@ -35,6 +35,7 @@
 #include "options.h"
 #include "persist_location.h"
 #include "project.h"
+#include "subs_controller.h"
 #include "subs_edit_ctrl.h"
 #include "selection_controller.h"
 #include "video_controller.h"
@@ -175,6 +176,11 @@ void DialogTranslation::OnActiveLineChanged(AssDialogue *new_line) {
 	if (switching_lines) return;
 
 	active_line = new_line;
+	if (c->subsController->IsApplying()) {
+		RefreshLine();
+		return;
+	}
+
 	blocks = active_line->ParseTags();
 	cur_block = 0;
 
@@ -190,8 +196,25 @@ void DialogTranslation::OnExternalCommit(int commit_type) {
 		line_number_display->SetLabel(fmt_tl("Current line: %d/%d", active_line->Row + 1, line_count));
 	}
 
-	if (commit_type & AssFile::COMMIT_DIAG_TEXT)
+	if (c->subsController->IsApplying()) {
+		if (active_line->Text.get() != shown_text)
+			RefreshLine();
+	}
+	else if (commit_type & AssFile::COMMIT_DIAG_TEXT)
 		OnActiveLineChanged(active_line);
+}
+
+void DialogTranslation::RefreshLine() {
+	blocks = active_line->ParseTags();
+	cur_block = std::min(cur_block, blocks.size() - 1);
+
+	// Stay on this line even if there's nothing to translate in it
+	if (bad_block(blocks[cur_block])) {
+		cur_block = std::find_if_not(blocks.begin(), blocks.end(), bad_block) - blocks.begin();
+		if (cur_block == blocks.size())
+			blocks.push_back(std::make_unique<AssDialogueBlockPlain>());
+	}
+	ShowOriginal();
 }
 
 bool DialogTranslation::NextBlock() {
@@ -200,7 +223,10 @@ bool DialogTranslation::NextBlock() {
 		if (cur_block == blocks.size() - 1) {
 			c->selectionController->NextLine();
 			AssDialogue *new_line = c->selectionController->GetActiveLine();
-			if (active_line == new_line || !new_line) return false;
+			if (active_line == new_line || !new_line) {
+				switching_lines = false;
+				return false;
+			}
 
 			active_line = new_line;
 			blocks = active_line->ParseTags();
@@ -221,7 +247,10 @@ bool DialogTranslation::PrevBlock() {
 		if (cur_block == 0) {
 			c->selectionController->PrevLine();
 			AssDialogue *new_line = c->selectionController->GetActiveLine();
-			if (active_line == new_line || !new_line) return false;
+			if (active_line == new_line || !new_line) {
+				switching_lines = false;
+				return false;
+			}
 
 			active_line = new_line;
 			blocks = active_line->ParseTags();
@@ -236,8 +265,9 @@ bool DialogTranslation::PrevBlock() {
 	return true;
 }
 
-void DialogTranslation::UpdateDisplay() {
-	line_number_display->SetLabel(fmt_tl("Current line: %d/%d", active_line->Row, line_count));
+void DialogTranslation::ShowOriginal() {
+	line_number_display->SetLabel(fmt_tl("Current line: %d/%d", active_line->Row + 1, line_count));
+	shown_text = active_line->Text;
 
 	original_text->SetReadOnly(false);
 	original_text->ClearAll();
@@ -258,6 +288,10 @@ void DialogTranslation::UpdateDisplay() {
 	}
 
 	original_text->SetReadOnly(true);
+}
+
+void DialogTranslation::UpdateDisplay() {
+	ShowOriginal();
 
 	if (seek_video->IsChecked()) c->videoController->JumpToTime(active_line->Start);
 

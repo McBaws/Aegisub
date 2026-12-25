@@ -30,6 +30,7 @@
         "subtitle/new",
         "subtitle/open",
         "subtitle/save",
+        "subtitle/reload",
         "",
         "video/jump",
         "video/zoom/in",

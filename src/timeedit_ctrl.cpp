@@ -36,6 +36,7 @@
 
 #include "compat.h"
 #include "include/aegisub/context.h"
+#include "include/aegisub/menu.h"
 #include "options.h"
 #include "project.h"
 #include "utils.h"
@@ -208,7 +209,7 @@ void TimeEdit::OnContextMenu(wxContextMenuEvent &evt) {
 	wxMenu menu;
 	menu.Append(Time_Edit_Copy, _("&Copy"));
 	menu.Append(Time_Edit_Paste, _("&Paste"));
-	PopupMenu(&menu);
+	::menu::ShowPopup(&menu, this);
 }
 
 void TimeEdit::OnFocusLost(wxFocusEvent &evt) {

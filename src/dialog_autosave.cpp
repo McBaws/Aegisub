@@ -18,6 +18,7 @@
 #include "format.h"
 #include "libresrc/libresrc.h"
 #include "options.h"
+#include "replaced_versions.h"
 
 #include <libaegisub/path.h>
 
@@ -54,6 +55,7 @@ class DialogAutosave {
 	wxListBox *version_list;
 
 	void Populate(std::map<wxString, AutosaveFile> &files_map, std::string const& path, wxString const& filter, wxString const& name_fmt);
+	void PopulateReplaced(std::map<wxString, AutosaveFile> &files_map);
 	void OnSelectFile(wxCommandEvent&);
 
 public:
@@ -94,6 +96,7 @@ DialogAutosave::DialogAutosave(wxWindow *parent)
 	Populate(files_map, OPT_GET("Path/Auto/Save")->GetString(), ".AUTOSAVE.ass", "%s");
 	Populate(files_map, OPT_GET("Path/Auto/Backup")->GetString(), ".ORIGINAL.ass", _("%s [ORIGINAL BACKUP]"));
 	Populate(files_map, "?state/recovered", ".ass", _("%s [RECOVERED]"));
+	PopulateReplaced(files_map);
 
 	for (auto& file : files_map | boost::adaptors::map_values)
 		files.emplace_back(std::move(file));
@@ -147,6 +150,25 @@ void DialogAutosave::Populate(std::map<wxString, AutosaveFile> &files_map, std::
 			it = files_map.insert({name, AutosaveFile{name, {}}}).first;
 		it->second.versions.push_back(Version{wxFileName(directory, fn).GetFullPath(), date, agi::wxformat(name_fmt, date.Format())});
 	} while (dir.GetNext(&fn));
+}
+
+void DialogAutosave::PopulateReplaced(std::map<wxString, AutosaveFile> &files_map) {
+	auto directory = config::path->Decode(OPT_GET("Path/Auto/Save")->GetString());
+	if (directory.empty()) return;
+
+	try {
+		for (auto const& filename : agi::fs::DirectoryIterator(directory, replaced_versions::wildcard)) {
+			std::string script_name;
+			replaced_versions::Version version;
+			if (!replaced_versions::ParseName(filename, script_name, version)) continue;
+
+			auto name = to_wx(script_name);
+			auto& file = files_map.insert({name, AutosaveFile{name, {}}}).first->second;
+			file.versions.push_back(Version{(directory/filename).wstring(), version.date,
+				agi::wxformat(version.from_disk ? _("%s [REPLACED, from disk]") : _("%s [REPLACED]"), version.date.Format())});
+		}
+	}
+	catch (agi::Exception const&) { }
 }
 
 void DialogAutosave::OnSelectFile(wxCommandEvent&) {

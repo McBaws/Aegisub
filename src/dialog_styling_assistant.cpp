@@ -33,6 +33,7 @@
 #include "persist_location.h"
 #include "project.h"
 #include "selection_controller.h"
+#include "subs_controller.h"
 #include "video_controller.h"
 
 #include <wx/checkbox.h>
@@ -54,6 +55,7 @@ DialogStyling::DialogStyling(agi::Context *context)
 : wxDialog(context->parent, -1, _("Styling Assistant"), wxDefaultPosition, wxDefaultSize, wxDEFAULT_DIALOG_STYLE | wxRESIZE_BORDER | wxMINIMIZE_BOX)
 , c(context)
 , active_line_connection(context->selectionController->AddActiveLineListener(&DialogStyling::OnActiveLineChanged, this))
+, file_changed_connection(context->ass->AddCommitListener(&DialogStyling::OnFileChanged, this))
 {
 	SetIcons(GETICONS(styling_toolbutton));
 
@@ -154,16 +156,34 @@ DialogStyling::DialogStyling(agi::Context *context)
 DialogStyling::~DialogStyling () {
 }
 
+void DialogStyling::ShowLine() {
+	shown_text = active_line->Text;
+	shown_style = active_line->Style;
+	current_line_text->SetValue(to_wx(active_line->Text));
+	style_name->SetValue(to_wx(active_line->Style));
+	style_name->SetSelection(0, active_line->Style.get().size());
+	style_list->SetStringSelection(to_wx(active_line->Style));
+}
+
+void DialogStyling::OnFileChanged(int type) {
+	// Undo, redo and changes on disk can change the line without changing
+	// which one is active
+	if (!active_line || !c->subsController->IsApplying()) return;
+
+	if (type & AssFile::COMMIT_STYLES)
+		style_list->Set(to_wx(c->ass->GetStyles()));
+	if (active_line->Text.get() != shown_text || active_line->Style.get() != shown_style)
+		ShowLine();
+	else if (type & AssFile::COMMIT_STYLES)
+		style_list->SetStringSelection(style_name->GetValue());
+}
+
 void DialogStyling::OnActiveLineChanged(AssDialogue *new_line) {
 	if (!new_line) return;
 	active_line = new_line;
 
-	current_line_text->SetValue(to_wx(active_line->Text));
-	style_name->SetValue(to_wx(active_line->Style));
-	style_name->SetSelection(0, active_line->Style.get().size());
+	ShowLine();
 	style_name->SetFocus();
-
-	style_list->SetStringSelection(to_wx(active_line->Style));
 
 	if (auto_seek->IsChecked() && IsActive())
 		c->videoController->JumpToTime(active_line->Start);

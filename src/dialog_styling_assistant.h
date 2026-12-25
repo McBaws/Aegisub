@@ -19,6 +19,7 @@
 #include <libaegisub/signal.h>
 
 #include <memory>
+#include <string>
 #include <wx/dialog.h>
 
 class AssDialogue;
@@ -35,6 +36,7 @@ namespace agi { struct Context; }
 class DialogStyling final : public wxDialog {
 	agi::Context *c;
 	agi::signal::Connection active_line_connection;
+	agi::signal::Connection file_changed_connection;
 
 	wxButton *play_audio;
 	wxButton *play_video;
@@ -53,8 +55,12 @@ class DialogStyling final : public wxDialog {
 	void OnStyleBoxModified(wxCommandEvent &evt);
 
 	void OnActiveLineChanged(AssDialogue *);
+	void OnFileChanged(int type);
+	void ShowLine();
 
 	AssDialogue *active_line = nullptr;
+	std::string shown_text;
+	std::string shown_style;
 
 	std::unique_ptr<PersistLocation> persist;
 

@@ -50,6 +50,7 @@
 #include "libresrc/libresrc.h"
 #include "options.h"
 #include "project.h"
+#include "replaced_versions.h"
 #include "subs_controller.h"
 #include "subtitles_provider_libass.h"
 #include "utils.h"
@@ -372,6 +373,7 @@ bool AegisubApp::OnInit() {
 
 	StartupLog("Clean old autosave files");
 	CleanCache(config::path->Decode(OPT_GET("Path/Auto/Save")->GetString()), "*.AUTOSAVE.ass", 100, 1000);
+	CleanCache(config::path->Decode(OPT_GET("Path/Auto/Save")->GetString()), replaced_versions::wildcard, 100, 1000);
 
 	StartupLog("Initialization complete");
 	return true;
@@ -443,7 +445,7 @@ void AegisubApp::UnhandledException([[maybe_unused]] bool stackWalk) {
 		auto filename = c->subsController->Filename().stem();
 		filename.replace_extension(agi::format("%s.ass", agi::util::strftime("%Y-%m-%d-%H-%M-%S")));
 		path /= filename;
-		c->subsController->Save(path);
+		c->subsController->SaveRecovered(path);
 
 		any = true;
 	}

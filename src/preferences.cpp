@@ -102,6 +102,9 @@ void General(wxTreebook *book, Preferences *parent) {
 	p->OptionAdd(general, _("Show main toolbar"), "App/Show Toolbar");
 	p->OptionAdd(general, _("Save UI state in subtitles files"), "App/Save UI State");
 	p->CellSkip(general);
+	p->OptionAdd(general, _("Save and Reload Automatically"), "App/Auto/Save on Every Change")
+		->SetToolTip(_("Save changes to the open file as you make them, and load changes made to it by other programs."));
+	p->CellSkip(general);
 
 	p->OptionAdd(general, _("Toolbar Icon Size"), "App/Toolbar Icon Size");
 	wxString autoload_modes[] = { _("Never"), _("Always"), _("Ask") };
@@ -395,7 +398,6 @@ void Backup(wxTreebook *book, Preferences *parent) {
 	p->EnableIfChecked(cb,
 		p->OptionAdd(save, _("Interval in seconds"), "App/Auto/Save Every Seconds", {.min = 1}));
 	p->OptionBrowse(save, _("Path"), "Path/Auto/Save", cb, true);
-	p->OptionAdd(save, _("Autosave after every change"), "App/Auto/Save on Every Change");
 
 	auto backup = p->PageSizer(_("Automatic Backup"));
 	cb = p->OptionAdd(backup, _("Enable"), "App/Auto/Backup");

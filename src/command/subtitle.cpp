@@ -42,6 +42,7 @@
 #include "../main.h"
 #include "../options.h"
 #include "../project.h"
+#include "../replaced_versions.h"
 #include "../search_replace_engine.h"
 #include "../selection_controller.h"
 #include "../subs_controller.h"
@@ -224,11 +225,11 @@ bool is_okay_to_close_subtitles([[maybe_unused]] agi::Context *c) {
 #endif
 }
 
-void load_subtitles([[maybe_unused]] agi::Context *c, agi::fs::path const& path, std::string const& encoding="") {
+void load_subtitles([[maybe_unused]] agi::Context *c, agi::fs::path const& path, std::string const& encoding="", bool copy=false) {
 #ifdef __APPLE__
-	wxGetApp().NewProjectContext().project->LoadSubtitles(path, encoding);
+	wxGetApp().NewProjectContext().project->LoadSubtitles(path, encoding, true, copy);
 #else
-	c->project->LoadSubtitles(path, encoding);
+	c->project->LoadSubtitles(path, encoding, true, copy);
 #endif
 }
 
@@ -287,7 +288,7 @@ struct subtitle_open_autosave final : public Command {
 		if (!is_okay_to_close_subtitles(c)) return;
 		auto filename = PickAutosaveFile(c->parent);
 		if (!filename.empty())
-			load_subtitles(c, filename);
+			load_subtitles(c, filename, "", true);
 	}
 };
 
@@ -351,7 +352,10 @@ static void save_subtitles(agi::Context *c, agi::fs::path filename) {
 	}
 
 	try {
-		c->subsController->Save(filename);
+		if (c->subsController->IsOpenFile(filename))
+			c->subsController->SaveOpenFile();
+		else
+			c->subsController->Save(filename);
 	}
 	catch (const agi::Exception& err) {
 		wxMessageBox(to_wx(err.GetMessage()), _("Error"), wxOK | wxICON_ERROR | wxCENTER, c->parent);
@@ -360,6 +364,40 @@ static void save_subtitles(agi::Context *c, agi::fs::path filename) {
 		wxMessageBox(_("Unknown error"), _("Error"), wxOK | wxICON_ERROR | wxCENTER, c->parent);
 	}
 }
+
+struct subtitle_reload final : public Command {
+	CMD_NAME("subtitle/reload")
+	CMD_ICON(reload_toolbutton)
+	STR_MENU("Re&load Subtitles from Disk")
+	STR_DISP("Reload Subtitles from Disk")
+	STR_HELP("Load the changes other programs made to the open subtitles, and undo unsaved changes")
+	CMD_TYPE(COMMAND_VALIDATE)
+
+	bool Validate(const agi::Context *c) override {
+		return c->subsController->HasFile();
+	}
+
+	void operator()(agi::Context *c) override {
+		c->subsController->Reload();
+	}
+};
+
+struct subtitle_restore final : public Command {
+	CMD_NAME("subtitle/restore")
+	STR_MENU("Restore Replaced &Version...")
+	STR_DISP("Restore Replaced Version")
+	STR_HELP("Go back to a version of the open subtitles which was replaced by changes on disk or by saving")
+	CMD_TYPE(COMMAND_VALIDATE)
+
+	bool Validate(const agi::Context *c) override {
+		return c->subsController->HasFile() &&
+			!replaced_versions::List(c->subsController->AutosaveFolder(), c->subsController->Filename()).empty();
+	}
+
+	void operator()(agi::Context *c) override {
+		ShowRestoreVersionDialog(c);
+	}
+};
 
 struct subtitle_save final : public Command {
 	CMD_NAME("subtitle/save")
@@ -374,7 +412,24 @@ struct subtitle_save final : public Command {
 	}
 
 	bool Validate(const agi::Context *c) override {
-		return c->subsController->IsModified();
+		return c->subsController->NeedsSave();
+	}
+};
+
+struct subtitle_save_auto final : public Command {
+	CMD_NAME("subtitle/save/auto")
+	STR_MENU("Save and Reload Auto&matically")
+	STR_DISP("Save and Reload Automatically")
+	STR_HELP("Save changes to the open file as you make them, and load changes made to it by other programs")
+	CMD_TYPE(COMMAND_TOGGLE)
+
+	bool IsActive(const agi::Context *) override {
+		return OPT_GET("App/Auto/Save on Every Change")->GetBool();
+	}
+
+	void operator()(agi::Context *) override {
+		auto opt = OPT_SET("App/Auto/Save on Every Change");
+		opt->SetBool(!opt->GetBool());
 	}
 };
 
@@ -465,8 +520,11 @@ namespace cmd {
 		reg(std::make_unique<subtitle_open_charset>());
 		reg(std::make_unique<subtitle_open_video>());
 		reg(std::make_unique<subtitle_properties>());
+		reg(std::make_unique<subtitle_reload>());
+		reg(std::make_unique<subtitle_restore>());
 		reg(std::make_unique<subtitle_save>());
 		reg(std::make_unique<subtitle_save_as>());
+		reg(std::make_unique<subtitle_save_auto>());
 		reg(std::make_unique<subtitle_select_all>());
 		reg(std::make_unique<subtitle_select_visible>());
 		reg(std::make_unique<subtitle_spellcheck>());

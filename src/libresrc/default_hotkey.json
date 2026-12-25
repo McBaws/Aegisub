@@ -170,6 +170,9 @@
 		"subtitle/open" : [
 			"Ctrl-O"
 		],
+		"subtitle/reload" : [
+			"F5"
+		],
 		"subtitle/save" : [
 			"Ctrl-S",
 			"F2"

@@ -56,10 +56,9 @@ class FrameMain : public wxFrame, private agi::signal::ConnectionScope {
 	bool showVideo = true; ///< Is the video display shown?
 	bool showAudio = true; ///< Is the audio display shown?
 	wxTimer StatusClear;   ///< Status bar timeout timer
+	wxString lasting_status; ///< Shown when there is no other status bar text
 
 	void InitContents();
-
-	void UpdateTitle();
 
 	void OnKeyDown(wxKeyEvent &event);
 	void OnMouseWheel(wxMouseEvent &evt);
@@ -89,6 +88,13 @@ public:
 	/// @param text New status bar text
 	/// @param ms Time in milliseconds that the message should be visible
 	void StatusTimeout(wxString text,int ms=10000);
+
+	/// Set the status bar text which is shown until it's changed again,
+	/// other than while there is a newer text with a timeout
+	void SetLastingStatus(wxString const& text);
+
+	/// Show the name of the open file and if it has unsaved changes
+	void UpdateTitle();
 
 	/// @brief Set the video and audio display visibility
 	/// @param video -1: leave unchanged; 0: hide; 1: show
