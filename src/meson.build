@@ -247,7 +247,8 @@ opt_src = [
     ['OpenAL', 'audio_player_openal.cpp'],
     ['OSS', 'audio_player_oss.cpp'],
     ['DirectSound', ['audio_player_dsound.cpp',
-                     'audio_player_dsound2.cpp']],
+                     'audio_player_dsound2.cpp',
+                     'audio_player_dsound_format.cpp']],
 
     ['FFMS2', ['audio_provider_ffmpegsource.cpp',
                'video_provider_ffmpegsource.cpp',

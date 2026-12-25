@@ -36,10 +36,12 @@
 #include <libaegisub/audio/provider.h>
 
 #include "ffmpegsource_common.h"
+#include "include/aegisub/audio_player.h"
 #include "options.h"
 
 #include <libaegisub/fs.h>
 
+#include <bit>
 #include <map>
 
 namespace {
@@ -164,15 +166,23 @@ void FFmpegSourceAudioProvider::LoadAudio(agi::fs::path const& filename) {
 			throw agi::AudioProviderError("unknown or unsupported sample format");
 	}
 
+	channel_layout = AudioInfo.ChannelLayout;
+
 	if (channels > 2) {
+		// Keep the channels if there's a speaker for each of them, and otherwise
+		// mix them to the speakers there are
+		uint32_t speakers = AudioPlayerFactory::GetSpeakerLayout();
+		uint32_t output_layout = channel_layout && !(channel_layout & ~speakers) ? channel_layout : speakers;
+
 		std::unique_ptr<FFMS_ResampleOptions, decltype(&FFMS_DestroyResampleOptions)>
 			opt(FFMS_CreateResampleOptions(AudioSource), FFMS_DestroyResampleOptions);
-		opt->ChannelLayout = FFMS_CH_FRONT_LEFT | FFMS_CH_FRONT_RIGHT;
+		opt->ChannelLayout = output_layout;
 		opt->SampleFormat = FFMS_FMT_S16;
 
 		// Might fail if FFMS2 wasn't built with libavresample
 		if (!FFMS_SetOutputFormatA(AudioSource, opt.get(), nullptr)) {
-			channels = 2;
+			channels = std::popcount(output_layout);
+			channel_layout = output_layout;
 			bytes_per_sample = 2;
 			float_samples = false;
 		}

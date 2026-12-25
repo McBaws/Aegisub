@@ -21,6 +21,7 @@
 
 #include <atomic>
 #include <concepts>
+#include <cstdint>
 #include <memory>
 #include <vector>
 
@@ -42,6 +43,10 @@ protected:
 	int bytes_per_sample = 0;
 	bool float_samples = false;
 
+	/// Speakers the channels are meant for, as a WAVEFORMATEXTENSIBLE channel mask.
+	/// Channels are ordered by their speaker's bit. 0 if unknown.
+	uint32_t channel_layout = 0;
+
 	virtual void FillBuffer(void *buf, int64_t start, int64_t count) const = 0;
 
 	void ZeroFill(void *buf, int64_t count) const;
@@ -57,6 +62,9 @@ public:
 	int     GetSampleRate()     const { return sample_rate; }
 	int     GetBytesPerSample() const { return bytes_per_sample; }
 	int     GetChannels()       const { return channels; }
+	/// Speaker mask of the channels, or the usual one for the channel count if
+	/// it isn't known. 0 if there is no usual one.
+	uint32_t GetChannelLayout() const;
 	bool    AreSamplesFloat()   const { return float_samples; }
 
 	/// Does this provider benefit from external caching?
@@ -80,6 +88,7 @@ public:
 		sample_rate = source->GetSampleRate();
 		bytes_per_sample = source->GetBytesPerSample();
 		float_samples = source->AreSamplesFloat();
+		channel_layout = source->GetChannelLayout();
 	}
 };
 

@@ -23,11 +23,29 @@
 #include "libaegisub/util.h"
 
 #include <array>
+#include <bit>
 #include <span>
 #include <type_traits>
 #include <utility>
 
 namespace agi {
+uint32_t AudioProvider::GetChannelLayout() const {
+	if (std::popcount(channel_layout) == channels)
+		return channel_layout;
+
+	switch (channels) {
+		case 1: return 0x4;   // Front center
+		case 2: return 0x3;   // Front left and right
+		case 3: return 0x7;   // 3.0
+		case 4: return 0x33;  // Quad
+		case 5: return 0x37;  // 5.0
+		case 6: return 0x3F;  // 5.1
+		case 7: return 0x13F; // 6.1
+		case 8: return 0x63F; // 7.1
+		default: return 0;
+	}
+}
+
 void AudioProvider::GetAudioWithVolume(void *buf, int64_t start, int64_t count, double volume) const {
 	GetAudio(buf, start, count);
 
