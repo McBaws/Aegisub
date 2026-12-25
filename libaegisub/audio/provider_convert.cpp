@@ -19,7 +19,9 @@
 #include <libaegisub/endian.h>
 #include <libaegisub/log.h>
 
+#include <cmath>
 #include <limits>
+#include <numbers>
 #include <numeric>
 #include <ranges>
 #include <span>
@@ -126,10 +128,34 @@ class DownmixAudioProvider final : public AudioProviderWrapper<AudioProvider *> 
 	int src_channels;
 	mutable std::vector<int16_t> src_buf;
 
+	/// How much each channel contributes, adding up to 1. Empty to average them.
+	std::vector<double> weights;
+
+	/// Weight the channels as if they were downmixed to stereo first, so that
+	/// surround audio looks the same as its stereo version
+	void SetSurroundWeights(uint32_t layout) {
+		constexpr uint32_t center = 0x4, lfe = 0x8, back_sides = 0x30 | 0x600;
+
+		for (uint32_t speaker = 1; speaker && speaker <= layout; speaker <<= 1) {
+			if (!(layout & speaker)) continue;
+			weights.push_back(speaker == center    ? std::numbers::sqrt2
+			                : speaker == lfe       ? 0.
+			                : speaker & back_sides ? 1 / std::numbers::sqrt2
+			                                       : 1.);
+		}
+
+		double total = std::accumulate(weights.begin(), weights.end(), 0.);
+		for (auto& weight : weights)
+			weight /= total;
+	}
+
 public:
 	DownmixAudioProvider(AudioProvider *src) : AudioProviderWrapper(src) {
 		src_channels = channels;
+		if (src_channels > 2)
+			SetSurroundWeights(channel_layout);
 		channels = 1;
+		channel_layout = 0;
 	}
 
 	void FillBuffer(void *buf, int64_t start, int64_t count) const override {
@@ -140,6 +166,14 @@ public:
 		source->GetAudio(&src_buf[0], start, count);
 
 		auto dst = static_cast<int16_t*>(buf);
+		if (!weights.empty()) {
+			for (int64_t i = 0; i < count; ++i) {
+				auto frame = &src_buf[i * src_channels];
+				dst[i] = static_cast<int16_t>(std::lround(std::inner_product(weights.begin(), weights.end(), frame, 0.)));
+			}
+			return;
+		}
+
 		// Just average the channels together
 		while (count-- > 0) {
 			int sum = 0;

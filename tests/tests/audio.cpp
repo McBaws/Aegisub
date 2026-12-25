@@ -323,6 +323,41 @@ TEST(lagi_audio, stereo_downmix) {
 		EXPECT_EQ(i, samples[i]);
 }
 
+TEST(lagi_audio, surround_downmix) {
+	struct AudioProvider : agi::AudioProvider {
+		AudioProvider() {
+			channels = 6;
+			channel_layout = 0x60F; // 5.1 with side speakers
+			num_sample_frames = 6;
+			decoded_sample_frames = num_sample_frames;
+			sample_rate = 48000;
+			bytes_per_sample = 2;
+		}
+
+		// Each frame has only one channel which isn't silent
+		void FillBuffer(void *buf, int64_t start, int64_t count) const override {
+			auto out = static_cast<int16_t *>(buf);
+			for (int64_t frame = start; frame < start + count; ++frame) {
+				for (int channel = 0; channel < channels; ++channel)
+					*out++ = channel == frame ? 10000 : 0;
+			}
+		}
+	};
+
+	AudioProvider inner;
+	auto provider = agi::CreateMonoDownmixAudioProvider(&inner);
+	EXPECT_EQ(1, provider->GetChannels());
+
+	int16_t samples[6];
+	provider->GetAudio(samples, 0, 6);
+	EXPECT_EQ(2071, samples[0]); // Front left
+	EXPECT_EQ(2071, samples[1]); // Front right
+	EXPECT_EQ(2929, samples[2]); // Center
+	EXPECT_EQ(0, samples[3]);    // LFE
+	EXPECT_EQ(1464, samples[4]); // Side left
+	EXPECT_EQ(1464, samples[5]); // Side right
+}
+
 template<typename Float>
 struct FloatAudioProvider : agi::AudioProvider {
 	FloatAudioProvider() {

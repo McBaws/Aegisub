@@ -44,11 +44,15 @@ std::unique_ptr<AudioPlayer> CreatePortAudioPlayer(agi::AudioProvider *providers
 std::unique_ptr<AudioPlayer> CreatePulseAudioPlayer(agi::AudioProvider *providers, wxWindow *window);
 std::unique_ptr<AudioPlayer> CreateOSSPlayer(agi::AudioProvider *providers, wxWindow *window);
 
+uint32_t GetDirectSoundSpeakerLayout();
+
 namespace {
 	struct factory {
 		const char *name;
 		std::unique_ptr<AudioPlayer> (*create)(agi::AudioProvider *, wxWindow *window);
 		bool hidden;
+		/// Get the speaker mask of the output device, if the player supports surround
+		uint32_t (*speaker_layout)() = nullptr;
 	};
 
 	const std::initializer_list<factory> factories = {
@@ -56,8 +60,8 @@ namespace {
 		{"ALSA", CreateAlsaPlayer, false},
 #endif
 #ifdef WITH_DIRECTSOUND
-		{"DirectSound-old", CreateDirectSoundPlayer, false},
-		{"DirectSound", CreateDirectSound2Player, false},
+		{"DirectSound-old", CreateDirectSoundPlayer, false, GetDirectSoundSpeakerLayout},
+		{"DirectSound", CreateDirectSound2Player, false, GetDirectSoundSpeakerLayout},
 #endif
 #ifdef WITH_OPENAL
 		{"OpenAL", CreateOpenALPlayer, false},
@@ -76,6 +80,15 @@ namespace {
 
 std::vector<std::string> AudioPlayerFactory::GetClasses() {
 	return ::GetClasses(factories);
+}
+
+uint32_t AudioPlayerFactory::GetSpeakerLayout() {
+	constexpr uint32_t stereo = 0x3;
+	if (factories.size() == 0) return stereo;
+
+	auto player = GetSorted(factories, OPT_GET("Audio/Player")->GetString()).front();
+	auto layout = player->speaker_layout ? player->speaker_layout() : stereo;
+	return (layout & stereo) == stereo ? layout : stereo;
 }
 
 std::unique_ptr<AudioPlayer> AudioPlayerFactory::GetAudioPlayer(agi::AudioProvider *provider, wxWindow *window) {

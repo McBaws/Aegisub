@@ -57,6 +57,10 @@ public:
 struct AudioPlayerFactory {
 	static std::vector<std::string> GetClasses();
 	static std::unique_ptr<AudioPlayer> GetAudioPlayer(agi::AudioProvider *provider, wxWindow *window);
+
+	/// Speakers which the selected player can currently play to, as a
+	/// WAVEFORMATEXTENSIBLE channel mask. Always includes at least stereo.
+	static uint32_t GetSpeakerLayout();
 };
 
 DEFINE_EXCEPTION(AudioPlayerOpenError, agi::Exception);
