@@ -35,6 +35,7 @@
 #include <libaegisub/split.h>
 #include <libaegisub/string.h>
 
+#include <atomic>
 #include <boost/algorithm/string/predicate.hpp>
 #include <boost/lexical_cast.hpp>
 #include <boost/regex.hpp>
@@ -44,7 +45,8 @@
 
 using namespace boost::adaptors;
 
-static int next_id = 0;
+// Lines are also copied on other threads while saving
+static std::atomic<int> next_id{0};
 
 AssDialogue::AssDialogue() {
 	Id = ++next_id;

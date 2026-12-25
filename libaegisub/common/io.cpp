@@ -68,7 +68,18 @@ Save::~Save() noexcept(false) {
 		return;
 	}
 
+	// Don't replace the file with a truncated one if writing failed. failbit
+	// alone doesn't mean that, as writing an empty stream buffer sets it.
+	fp->flush();
+	bool failed = fp->bad();
 	fp.reset(); // Need to close before rename on Windows to unlock the file
+	if (failed) {
+		try {
+			fs::Remove(tmp_name);
+		} catch (...) { }
+		throw FileSystemUnknownError("Failed to write " + file_name.string() + ". The disk may be full.");
+	}
+
 	for (int i = 0; i < 10; ++i) {
 		try {
 			fs::Rename(tmp_name, file_name);

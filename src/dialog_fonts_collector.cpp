@@ -16,6 +16,7 @@
 
 #include "font_file_lister.h"
 
+#include "ass_file.h"
 #include "compat.h"
 #include "dialog_manager.h"
 #include "format.h"
@@ -87,7 +88,7 @@ using color_str_pair = std::pair<int, wxString>;
 wxDEFINE_EVENT(EVT_ADD_TEXT, ValueEvent<color_str_pair>);
 wxDEFINE_EVENT(EVT_COLLECTION_DONE, wxThreadEvent);
 
-void FontsCollectorThread(AssFile *subs, agi::fs::path const& destination, FcMode oper, wxEvtHandler *collector) {
+void FontsCollectorThread(std::shared_ptr<const AssFile> subs, agi::fs::path const& destination, FcMode oper, wxEvtHandler *collector) {
 	agi::dispatch::Background().Async([=]{
 		auto AppendText = [&](wxString text, int colour) {
 			collector->AddPendingEvent(ValueEvent<color_str_pair>(EVT_ADD_TEXT, -1, {colour, text.Clone()}));
@@ -95,7 +96,7 @@ void FontsCollectorThread(AssFile *subs, agi::fs::path const& destination, FcMod
 
 		std::vector<agi::fs::path> paths;
 		try {
-			paths = FontCollector(AppendText).GetFontPaths(subs);
+			paths = FontCollector(AppendText).GetFontPaths(subs.get());
 		}
 		catch (agi::EnvironmentError const& err) {
 			AppendText(fmt_tl("* An error occurred when enumerating the used fonts: %s.\n", err.GetMessage()), 2);
@@ -335,7 +336,8 @@ void DialogFontsCollector::OnStart(wxCommandEvent &) {
 	collection_mode->Enable(false);
 	dest_label->Enable(false);
 
-	FontsCollectorThread(subs, dest_path, mode, GetEventHandler());
+	// Collect from a copy as the open file can change while this runs
+	FontsCollectorThread(std::make_shared<const AssFile>(*subs), dest_path, mode, GetEventHandler());
 }
 
 void DialogFontsCollector::OnBrowse(wxCommandEvent &) {

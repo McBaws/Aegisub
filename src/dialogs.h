@@ -59,6 +59,9 @@ int GetSelectedChoices(wxWindow *parent, wxArrayInt& selections, wxString const&
 
 std::string CreateDummyVideo(wxWindow *parent);
 
+/// Ask the user to pick a version of the open script which was replaced, and restore or open it
+void ShowRestoreVersionDialog(agi::Context *c);
+
 bool ShowPasteOverDialog(wxWindow *parent);
 bool ShowPlainTextImportDialog();
 void ShowAboutDialog(wxWindow *parent);

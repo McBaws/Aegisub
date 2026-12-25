@@ -572,6 +572,19 @@ namespace menu {
 		wxMenuEvent evt;
 		evt.SetEventType(wxEVT_MENU_OPEN);
 		menu->ProcessEvent(evt);
-		parent_window->PopupMenu(menu);
+		ShowPopup(menu, parent_window);
+	}
+
+	static int open_popups = 0;
+
+	bool ShowPopup(wxMenu *menu, wxWindow *parent_window) {
+		++open_popups;
+		bool shown = parent_window->PopupMenu(menu);
+		--open_popups;
+		return shown;
+	}
+
+	bool IsPopupOpen() {
+		return open_popups > 0;
 	}
 }

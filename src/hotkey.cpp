@@ -47,6 +47,11 @@ namespace {
 		{nullptr}
 	};
 
+	const char *added_hotkeys_reload[][3] = {
+		{"subtitle/reload", "Default", "F5"},
+		{nullptr}
+	};
+
 #ifdef __WXMAC__
 	const char *added_hotkeys_minimize[][3] = {
 		{"app/minimize", "Default", "Ctrl-M"},
@@ -114,6 +119,11 @@ void init() {
 
 		hotkey::inst->SetHotkeyMap(std::move(hk_map));
 		migrations.emplace_back("duplicate -> split");
+	}
+
+	if (boost::find(migrations, "subtitle/reload") == end(migrations)) {
+		migrate_hotkeys(added_hotkeys_reload);
+		migrations.emplace_back("subtitle/reload");
 	}
 
 #ifdef __WXMAC__

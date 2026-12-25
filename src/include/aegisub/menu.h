@@ -73,4 +73,10 @@ namespace menu {
 	/// ui events on the opening window rather than the menu for some bizarre
 	/// reason
 	void OpenPopupMenu(wxMenu *menu, wxWindow *parent_window);
+
+	/// @brief Call wxWindow::PopupMenu, and make IsPopupOpen return true meanwhile
+	bool ShowPopup(wxMenu *menu, wxWindow *parent_window);
+
+	/// Is a popup menu currently open?
+	bool IsPopupOpen();
 }

@@ -17,6 +17,7 @@
 #include "audio_karaoke.h"
 
 #include "include/aegisub/context.h"
+#include "include/aegisub/menu.h"
 
 #include "ass_dialogue.h"
 #include "ass_file.h"
@@ -238,7 +239,7 @@ void AudioKaraoke::OnContextMenu(wxContextMenuEvent&) {
 	AddMenuItem(context_menu, "\\kf", _("Change karaoke tag to \\kf"), type);
 	AddMenuItem(context_menu, "\\ko", _("Change karaoke tag to \\ko"), type);
 
-	PopupMenu(&context_menu);
+	menu::ShowPopup(&context_menu, this);
 }
 
 void AudioKaraoke::OnMouse(wxMouseEvent &event) {

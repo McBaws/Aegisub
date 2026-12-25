@@ -173,6 +173,15 @@ class TimeableLine {
 	/// Pointer to whichever marker happens to be on the right
 	DialogueTimingMarker *right_marker;
 
+	/// The line's own times when it was last read or written here
+	int line_start = 0, line_end = 0;
+
+	void StoreLineTimes()
+	{
+		line_start = line->Start;
+		line_end = line->End;
+	}
+
 public:
 	/// Constructor
 	/// @param style Rendering style to use for this line's time range
@@ -195,6 +204,8 @@ public:
 	, marker2(*other.right_marker, this)
 	, left_marker(&marker1)
 	, right_marker(&marker2)
+	, line_start(other.line_start)
+	, line_end(other.line_end)
 	{
 	}
 
@@ -250,8 +261,12 @@ public:
 		{
 			line->Start = left_marker->GetPosition();
 			line->End = right_marker->GetPosition();
+			StoreLineTimes();
 		}
 	}
+
+	/// Has something else changed the times of the tracked dialogue line?
+	bool LineTimesChanged() const { return line && (line->Start != line_start || line->End != line_end); }
 
 	/// Set the dialogue line which this is tracking and reset the markers to
 	/// the line's time range
@@ -261,6 +276,7 @@ public:
 		if (!line || new_line->End > 0)
 		{
 			line = new_line;
+			StoreLineTimes();
 			marker1.SetPosition(new_line->Start);
 			marker2.SetPosition(new_line->End);
 			return true;
@@ -268,6 +284,7 @@ public:
 		else
 		{
 			line = new_line;
+			StoreLineTimes();
 			return false;
 		}
 	}
@@ -457,7 +474,17 @@ void AudioTimingControllerDialogue::OnSelectedSetChanged()
 
 void AudioTimingControllerDialogue::OnFileChanged(int type) {
 	if (type & AssFile::COMMIT_DIAG_TIME)
-		Revert();
+	{
+		if (modified_lines.count(&active_line) && !active_line.LineTimesChanged())
+		{
+			// Only other lines changed, so keep the uncommitted markers
+			commit_id = -1;
+			RegenerateInactiveLines();
+			RegenerateSelectedLines();
+		}
+		else
+			Revert();
+	}
 	else if (type & AssFile::COMMIT_DIAG_ADDREM)
 		RegenerateInactiveLines();
 }
@@ -711,6 +738,8 @@ void AudioTimingControllerDialogue::RegenerateInactiveLines()
 		: static_cast<pred>([](AssDialogue const& d) { return !d.Comment; });
 
 	bool was_empty = inactive_lines.empty();
+	for (auto& line : inactive_lines)
+		modified_lines.erase(&line);
 	inactive_lines.clear();
 
 	auto const& sel = context->selectionController->GetSelectedSet();
@@ -775,6 +804,8 @@ void AudioTimingControllerDialogue::AddInactiveLine(Selection const& sel, AssDia
 void AudioTimingControllerDialogue::RegenerateSelectedLines()
 {
 	bool was_empty = selected_lines.empty();
+	for (auto& line : selected_lines)
+		modified_lines.erase(&line);
 	selected_lines.clear();
 
 	AssDialogue *active = context->selectionController->GetActiveLine();

@@ -35,6 +35,7 @@
 #include "format.h"
 #include "options.h"
 #include "include/aegisub/context.h"
+#include "include/aegisub/menu.h"
 #include "include/aegisub/spellchecker.h"
 #include "selection_controller.h"
 #include "text_selection_controller.h"
@@ -419,7 +420,7 @@ void SubsTextEditCtrl::OnContextMenu(wxContextMenuEvent &event) {
 		menu.Append(EDIT_MENU_SPLIT_VIDEO, split_video->StrMenu(context))->Enable(split_video->Validate(context));
 	}
 
-	PopupMenu(&menu);
+	::menu::ShowPopup(&menu, this);
 }
 
 void SubsTextEditCtrl::OnDoubleClick(wxStyledTextEvent &evt) {
