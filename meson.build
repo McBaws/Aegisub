@@ -595,7 +595,7 @@ aegisub = executable('aegisub', aegisub_src, version_h, libresrc_headers, aegisu
                      dependencies: deps,
                      win_subsystem: 'windows')
 
-# local helper for pre-building ffms2 indexes, links the same ffms2/FFmpeg as aegisub (not installed)
+# Built here so that it links the same ffms2 as aegisub, as ffms2 rejects indexes from other versions
 if dep_avail.contains('FFMS2')
     executable('aegisub-ffindex', 'tools/ffindex/main.cpp',
                dependencies: dependency('ffms2', fallback: ['ffms2', 'ffms2_dep']),
