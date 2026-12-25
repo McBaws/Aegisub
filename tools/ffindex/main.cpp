@@ -1,6 +1,4 @@
-// aegisub-ffindex: pre-build ffms2 indexes into aegisub's cache folder
-// built in the aegisub tree so it links the exact same ffms2/FFmpeg as aegisub.exe
-// (ffms2 rejects indexes written by any other version)
+// Pre-builds ffms2 indexes into aegisub's cache folder
 
 #include <ffms.h>
 
@@ -37,7 +35,7 @@ static std::string utf8(fs::path const& p) {
 	return std::string(reinterpret_cast<const char *>(s.data()), s.size());
 }
 
-// same name aegisub's GetCacheFilename produces: <crc of path>_<size>_<mtime>.ffindex
+// Must match FFmpegSourceProvider::GetCacheFilename
 static fs::path cache_name(fs::path const& cache_dir, fs::path const& video) {
 	auto size = fs::file_size(video);
 	auto mtime = std::chrono::duration_cast<std::chrono::seconds>(fs::last_write_time(video).time_since_epoch()).count();
@@ -51,7 +49,6 @@ static FFMS_IndexErrorHandling parse_eh(std::string const& s) {
 	return FFMS_IEH_IGNORE;
 }
 
-// is there already an index aegisub would accept?
 static bool index_ok(fs::path const& idx, std::string const& video, FFMS_IndexErrorHandling eh) {
 	char buf[1024];
 	FFMS_ErrorInfo err{FFMS_ERROR_SUCCESS, FFMS_ERROR_SUCCESS, sizeof(buf), buf};
@@ -64,7 +61,6 @@ static bool index_ok(fs::path const& idx, std::string const& video, FFMS_IndexEr
 }
 
 static int progress(int64_t cur, int64_t total, void *last) {
-	// only print when the percentage actually changes
 	int pct = total > 0 ? static_cast<int>(cur * 100 / total) : 0;
 	int &prev = *static_cast<int *>(last);
 	if (pct != prev) {
@@ -103,7 +99,6 @@ static int run(std::vector<fs::path> const& args) {
 	int failures = 0;
 	for (auto const& f : files) {
 		std::error_code ec;
-		// same normalization aegisub uses so the hash lines up
 		auto video = fs::absolute(f, ec).lexically_normal();
 		if (ec || !fs::is_regular_file(video)) {
 			std::fprintf(stderr, "skip (not a file): %s\n", utf8(f).c_str());
@@ -117,7 +112,6 @@ static int run(std::vector<fs::path> const& args) {
 			std::printf("%s\n", utf8(idx).c_str());
 			continue;
 		}
-		// just report whether aegisub would accept the existing index, don't index
 		if (check) {
 			const char *state = !fs::exists(idx) ? "missing" : index_ok(idx, video_s, eh) ? "valid" : "stale";
 			std::printf("%s\t%s\n", state, utf8(idx).c_str());
@@ -137,7 +131,7 @@ static int run(std::vector<fs::path> const& args) {
 			++failures;
 			continue;
 		}
-		// same as aegisub with "Index All Tracks" on: every video and audio track
+		// Same as aegisub with "Index All Tracks" on
 		FFMS_TrackTypeIndexSettings(indexer, FFMS_TYPE_AUDIO, 1, 0);
 		FFMS_TrackTypeIndexSettings(indexer, FFMS_TYPE_VIDEO, 1, 0);
 		int last_pct = -1;
@@ -148,7 +142,7 @@ static int run(std::vector<fs::path> const& args) {
 			++failures;
 			continue;
 		}
-		// write to a temp name first so a killed run never leaves a half-written index
+		// Don't leave a half-written index behind if killed
 		auto tmp = idx;
 		tmp += ".tmp";
 		if (FFMS_WriteIndex(utf8(tmp).c_str(), index, &err)) {
@@ -170,7 +164,7 @@ static int run(std::vector<fs::path> const& args) {
 }
 
 #ifdef _WIN32
-// wmain so non-ascii paths (japanese filenames etc) survive
+// main would mangle non-ASCII paths
 int wmain(int argc, wchar_t **argv) {
 	std::vector<fs::path> args(argv + 1, argv + argc);
 	return run(args);
